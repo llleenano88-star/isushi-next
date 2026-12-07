@@ -239,8 +239,10 @@ export async function POST(req: Request) {
         giftLines.length ? `Подарок: ${giftLines.map((g) => g.name).join(', ')}` : '',
         totals.delivery > 0 && !deliveryIikoId ? `Доставка ${totals.delivery} ₽` : '', // с кодом доставки она уходит отдельной позицией
       ].filter(Boolean).join('. ');
-      const iikoId = await createDelivery({ number: order.number, phone: b.phone, name: b.name, receiveType: b.receiveType, address: b.address, comment: b.comment, note,
-        paymentMethod: b.paymentMethod,
+      const iikoId = await createDelivery({ number: order.number, phone: b.phone, name: b.name, receiveType: b.receiveType, address: b.address,
+        street: b.street, house: b.house, flat: b.apt, entrance: b.entrance, floor: b.floor,
+        doorphone: b.noBell ? undefined : b.intercom, addressComment: b.noBell ? 'Домофон не работает' : undefined,
+        comment: b.comment, note, paymentMethod: b.paymentMethod,
         ...(b.desiredTime ? { completeBefore: `${nowI.date} ${b.desiredTime}:00.000` } : {}),
         items: [
           // Время ко времени пишем один раз, под первой позицией («К 22:00»); у остальных блюд только их выбор (острый и т.п.)

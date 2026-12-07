@@ -51,9 +51,14 @@ export async function fetchExternalMenu() {
   }
 }
 
-export async function createDelivery(o: { number: string; phone: string; name: string; receiveType: string; address?: string; comment?: string; paymentMethod: string; note?: string; completeBefore?: string;
+export async function createDelivery(o: { number: string; phone: string; name: string; receiveType: string; address?: string; street?: string; house?: string; flat?: string; entrance?: string; floor?: string; doorphone?: string; addressComment?: string; comment?: string; paymentMethod: string; note?: string; completeBefore?: string;
   items: { iikoId: string; sizeId?: string | null; price: number; qty: number; comment?: string }[] }) {
   const delivery = o.receiveType === 'delivery';
+  const city = process.env.IIKO_CITY?.trim() ?? '';
+  // Новый формат iiko City: line1 содержит город, улицу и дом;
+  // квартира, подъезд, этаж и домофон передаются отдельными полями.
+  const addressLine1 = [city, o.street?.trim(), o.house?.trim() ? `д. ${o.house.trim()}` : ''].filter(Boolean).join(', ') || o.address?.trim() || '';
+  if (delivery && !addressLine1) throw new Error('iiko: не удалось сформировать адрес доставки (пустое поле line1)');
   const comment = [o.note, o.comment, `Оплата: ${o.paymentMethod === 'cash' ? 'наличными при получении' : o.paymentMethod === 'transfer' ? 'переводом при получении' : o.paymentMethod === 'qr' ? 'по QR-коду при получении' : 'переводом или по QR-коду при получении'}`].filter(Boolean).join('. ');
   const res = await iiko('/api/1/deliveries/create', {
     organizationId: ORG(), terminalGroupId: TERMINAL_GROUP_ID,
@@ -63,7 +68,16 @@ export async function createDelivery(o: { number: string; phone: string; name: s
       orderServiceType: delivery ? 'DeliveryByCourier' : 'DeliveryByClient',
       customer: { name: o.name, type: 'one-time' },
       items: o.items.map((i) => ({ type: 'Product', productId: i.iikoId, amount: i.qty, price: i.price, ...(i.sizeId ? { productSizeId: i.sizeId } : {}), ...(i.comment ? { comment: i.comment } : {}) })),
-      ...(delivery && { deliveryPoint: { address: { street: { name: o.address ?? '', city: process.env.IIKO_CITY ?? '' }, house: '-' } } }),
+      ...(delivery && { deliveryPoint: {
+        address: {
+          type: 'city', line1: addressLine1,
+          ...(o.flat?.trim() ? { flat: o.flat.trim() } : {}),
+          ...(o.entrance?.trim() ? { entrance: o.entrance.trim() } : {}),
+          ...(o.floor?.trim() ? { floor: o.floor.trim() } : {}),
+          ...(o.doorphone?.trim() ? { doorphone: o.doorphone.trim() } : {}),
+        },
+        ...(o.addressComment?.trim() ? { comment: o.addressComment.trim() } : {}),
+      } }),
     },
   });
   const info = res?.orderInfo;

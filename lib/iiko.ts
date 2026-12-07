@@ -60,7 +60,7 @@ export async function createDelivery(o: { number: string; phone: string; name: s
   // квартира, подъезд, этаж и домофон передаются отдельными полями.
   const addressLine1 = [city, o.street?.trim(), o.house?.trim() ? `д. ${o.house.trim()}` : ''].filter(Boolean).join(', ') || o.address?.trim() || '';
   if (delivery && !addressLine1) throw new Error('iiko: не удалось сформировать адрес доставки (пустое поле line1)');
-  const comment = [o.note, o.comment, `Оплата: ${o.paymentMethod === 'cash' ? 'наличными при получении' : o.paymentMethod === 'transfer' ? 'переводом при получении' : o.paymentMethod === 'qr' ? 'по QR-коду при получении' : 'переводом или по QR-коду при получении'}`].filter(Boolean).join('. ');
+  const comment = [o.note, o.comment, `Оплата: ${o.paymentMethod === 'cash' ? 'наличными при получении' : o.paymentMethod === 'transfer' ? 'переводом при получении' : o.paymentMethod === 'qr' ? 'по QR-коду при получении' : o.paymentMethod === 'card' ? 'картой при получении' : 'переводом или по QR-коду при получении'}`].filter(Boolean).join('. ');
   const res = await iiko('/api/1/deliveries/create', {
     organizationId: ORG(), terminalGroupId: TERMINAL_GROUP_ID,
     order: {

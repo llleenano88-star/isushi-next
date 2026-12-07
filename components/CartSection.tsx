@@ -3,6 +3,7 @@ import { useEffect, useMemo, useState } from 'react';
 import Link from 'next/link';
 import Checkout from './Checkout';
 import Totals from './Totals';
+import CartSuggest from './CartSuggest';
 import { useCart } from '@/lib/store/cart';
 import { ChoiceIcon } from './PepperIcon';
 import { computeTotals, type PromoRule } from '@/lib/pricing';
@@ -121,6 +122,8 @@ export default function CartSection({ settings }: { settings: PublicSettings }) 
               </li>
             ))}
           </ul>
+
+          <CartSuggest items={settings.suggest} />
 
           {(all.offers.length > 0 || all.hints.length > 0 || all.blocked || eng.slots.length > 0) && (
             <div className="mt-4 space-y-3 rounded-[24px] bg-card p-4 shadow-soft">

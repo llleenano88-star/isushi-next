@@ -1,6 +1,6 @@
 import { supabase } from '@/lib/supabase/server';
 import { ABOUT, BANNERS, CATEGORY_IMAGES, MAP_EMBED, DELIVERY_TIME, INCLUDED_NOTE } from '@/lib/content';
-import type { Extra, PublicSettings, QuestionsBlock, Zone } from '@/lib/types';
+import type { Extra, SuggestItem, PublicSettings, QuestionsBlock, Zone } from '@/lib/types';
 import type { Promotion, PromoKind } from '@/lib/promotions';
 
 export type Banner = { image: string; mobile?: string; href?: string };
@@ -70,6 +70,24 @@ export async function getSettings() {
     }
   } catch { /* таблицы нет — работаем со старым списком */ }
   const extras: Extra[] = tableExtras.length ? tableExtras : oldExtras;
+  // «Ещё что-нибудь?» в корзине: список id блюд меню из раздела админки «Ещё что-нибудь» (site_settings.cart_suggest). Блюда с выбором опций не показываем.
+  let suggest: SuggestItem[] = [];
+  try {
+    let raw: unknown = m.cart_suggest;
+    if (typeof raw === 'string') { try { raw = JSON.parse(raw); } catch { raw = []; } }
+    const ids = (Array.isArray(raw) ? raw : []).map((x) => String(x)).filter(Boolean).slice(0, 30);
+    if (ids.length) {
+      const { data, error } = await supabase().from('products').select('*').in('id', ids);
+      if (!error) {
+        const byId = new Map((data ?? []).map((r: any) => [String(r.id), r]));
+        suggest = ids.map((id) => byId.get(id)).filter(Boolean).map((r: any) => ({
+          id: String(r.id), name: String(r.name ?? '').trim(), image: r.image_url || null, categoryId: r.category_id ? String(r.category_id) : null, isPromo: !!r.is_promo,
+          variants: (Array.isArray(r.variants) ? r.variants : []).map((v: any) => ({ label: String(v?.label ?? ''), price: num(v?.price) })).filter((v: { price: number }) => v.price > 0),
+          _ok: r.is_available !== false && !(Array.isArray(r.options) && r.options.length > 0),
+        })).filter((p: any) => p._ok && p.name && p.variants.length).map(({ _ok, ...p }: any) => p as SuggestItem);
+      }
+    }
+  } catch { /* блок «Ещё что-нибудь» просто не показывается */ }
   // Акции и зоны доставки из таблиц админки (если миграция 011 ещё не выполнена, просто пусто)
   let promos: Promotion[] = []; let zones: Zone[] = [];
   try {
@@ -97,7 +115,7 @@ export async function getSettings() {
     deliveryPrice: num(m.delivery_price), freeDeliveryFrom: num(m.free_delivery_from), minOrder: num(m.min_order),
     phone,
     includedNote: (m.included_note as string | undefined) ?? INCLUDED_NOTE,
-    extras,
+    extras, suggest,
     tz: str(m.site_tz) || process.env.SITE_TZ || 'Europe/Samara',
     pickupLead: lead(m.pickup_lead_min, m.pickup_lead_max, 30, 40), deliveryLead: lead(m.delivery_lead_min, m.delivery_lead_max, 60, 90),
     slotStep: [5, 10, 15, 20, 30].includes(num(m.slot_step)) ? num(m.slot_step) : 10,

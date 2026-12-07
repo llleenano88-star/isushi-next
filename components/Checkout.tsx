@@ -44,7 +44,7 @@ export default function Checkout({ onDone, settings, receive, subtotal, totals, 
     }).catch(() => {});
     return () => { active = false; };
   }, []);
-  const [house, setHouse] = useState(false); const [noBell, setNoBell] = useState(false); const [when, setWhen] = useState('asap'); const [pay, setPay] = useState<'cash' | 'transfer' | 'qr'>('cash');
+  const [house, setHouse] = useState(false); const [noBell, setNoBell] = useState(false); const [when, setWhen] = useState('asap'); const [pay, setPay] = useState<'cash' | 'transfer' | 'qr' | 'card'>('cash');
   const [busy, setBusy] = useState(false); const [msg, setMsg] = useState(''); const [tried, setTried] = useState(false);
   const [zst, setZst] = useState<{ kind: 'idle' | 'busy' | 'ok' | 'out' | 'nf'; text: string }>({ kind: 'idle', text: '' });
   const [token, setToken] = useState(''); const box = useRef<HTMLDivElement>(null); const wid = useRef('');
@@ -55,6 +55,7 @@ export default function Checkout({ onDone, settings, receive, subtotal, totals, 
     if ((window as any).turnstile) return mount();
     const s = document.createElement('script'); s.src = 'https://challenges.cloudflare.com/turnstile/v0/api.js?render=explicit'; s.async = true; s.onload = mount; document.head.appendChild(s);
   }, [siteKey]);
+  useEffect(() => { if (receive === 'pickup' ? pay === 'transfer' || pay === 'qr' : pay === 'card') setPay('cash'); }, [receive, pay]); // при самовывозе — карта и наличные, при доставке — перевод, QR и наличные
   const lead = receive === 'delivery' ? settings.deliveryLead : settings.pickupLead;
   const slots = useMemo(() => buildSlots(nowInTz(settings.tz).minutes, lead[0], settings.slotStep, settings.workFrom, settings.workTo), [settings.tz, settings.slotStep, settings.workFrom, settings.workTo, lead]); // eslint-disable-line react-hooks/exhaustive-deps
   const timeOk = when !== 'time' || slots.includes(f.time);
@@ -125,7 +126,7 @@ export default function Checkout({ onDone, settings, receive, subtotal, totals, 
     try { localStorage.setItem('isushiclub_customer', JSON.stringify({ name: f.name.trim(), phone: f.phone })); } catch { /* заказ не зависит от доступности localStorage */ }
     onDone(j.number);
   };
-  const payBtn = (v: 'cash' | 'transfer' | 'qr', label: string) => (
+  const payBtn = (v: 'cash' | 'transfer' | 'qr' | 'card', label: string) => (
     <button type="button" onClick={() => setPay(v)} className={`min-h-12 flex-1 rounded-full px-4 text-sm font-extrabold ${pay === v ? 'bg-brand text-white' : 'bg-blush text-ink'}`}>{label}</button>
   );
   return (
@@ -174,7 +175,7 @@ export default function Checkout({ onDone, settings, receive, subtotal, totals, 
          <input className={`${line} md:col-span-2`} placeholder="Комментарий к заказу" value={f.comment} onChange={set('comment')} />
       </div>
       <p className="mb-2 mt-5 text-sm font-bold">Способ оплаты</p>
-      <div className="flex flex-col gap-2 sm:flex-row">{payBtn('transfer', 'Переводом')}{payBtn('qr', 'QR-кодом')}{payBtn('cash', 'Наличными')}</div>
+      <div className="flex flex-col gap-2 sm:flex-row sm:flex-wrap">{receive === 'pickup' ? <>{payBtn('card', 'Картой')}{payBtn('cash', 'Наличными')}</> : <>{payBtn('transfer', 'Переводом')}{payBtn('qr', 'QR-кодом')}{payBtn('cash', 'Наличными')}</>}</div>
       {pay === 'cash' && (
         <div className="mt-3">
           <label className="mb-1 block text-sm font-semibold" htmlFor="change-from">С какой суммы нужна сдача? *</label>

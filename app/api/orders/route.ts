@@ -18,7 +18,7 @@ const Body = z.object({
   phone: z.string().transform((s) => s.replace(/\D/g, '')).pipe(z.string().regex(/^[78]\d{10}$/)),
   receiveType: z.enum(['delivery', 'pickup']),
   address: z.string().trim().max(200).optional(),
-  paymentMethod: z.enum(['cash', 'transfer', 'qr', 'card']), // card оставлен для старых корзин
+  paymentMethod: z.enum(['cash', 'transfer', 'qr', 'card']), // картой — только при самовывозе
   changeFrom: z.number().int().min(0).max(10_000_000).optional(),
   street: z.string().trim().max(120).optional(),
   house: z.string().trim().max(30).optional(),
@@ -35,6 +35,7 @@ const Body = z.object({
   promoId: z.string().uuid().optional(),
   desiredTime: z.string().regex(/^\d{2}:\d{2}$/).optional(),
 }).refine((b) => b.paymentMethod !== 'cash' || b.changeFrom != null, { message: 'Укажите сумму для подготовки сдачи', path: ['changeFrom'] })
+  .refine((b) => b.receiveType === 'pickup' ? b.paymentMethod === 'cash' || b.paymentMethod === 'card' : b.paymentMethod !== 'card', { message: 'Этот способ оплаты недоступен для выбранного способа получения', path: ['paymentMethod'] })
   .refine((b) => b.receiveType === 'pickup' || (!!b.address && !!b.street && !!b.house), { message: 'Укажите улицу и номер дома', path: ['address'] })
   .refine((b) => b.receiveType === 'pickup' || b.privateHouse || (!!b.apt && !!b.entrance && !!b.floor && (b.noBell || !!b.intercom)), { message: 'Укажите квартиру, подъезд, этаж и домофон', path: ['address'] });
 

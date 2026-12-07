@@ -110,12 +110,16 @@ export default function Checkout({ onDone, settings, receive, subtotal, totals, 
     const address = [`${f.street.trim()}, д. ${f.houseNo.trim()}`, house ? 'частный дом' : f.apt.trim() && `кв./офис ${f.apt.trim()}`, !house && f.entrance.trim() && `подъезд ${f.entrance.trim()}`, !house && f.floor.trim() && `этаж ${f.floor.trim()}`,
       noBell ? 'домофон не работает' : f.intercom.trim() && `домофон ${f.intercom.trim()}`].filter(Boolean).join(', ');
     const comment = f.comment.trim();
-    const r = await fetch('/api/orders', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({
+    const ctrl = new AbortController(); const timer = setTimeout(() => ctrl.abort(), 30_000); // кнопка не должна висеть вечно
+    let r: Response;
+    try { r = await fetch('/api/orders', { method: 'POST', signal: ctrl.signal, headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({
       name: f.name.trim(), phone: f.phone, receiveType: receive, address: receive === 'delivery' ? address : undefined, ...(receive === 'delivery' ? { street: f.street.trim(), house: f.houseNo.trim(), privateHouse: house, noBell, apt: f.apt.trim(), entrance: f.entrance.trim(), floor: f.floor.trim(), intercom: f.intercom.trim() } : {}), paymentMethod: pay, ...(pay === 'cash' ? { changeFrom: Number(f.changeFrom) } : {}), comment: comment || undefined,
       idempotencyKey: key.current, turnstileToken: token, promoCode: promoCode || undefined, clientTotal: totals.total,
       ...(when === 'time' && f.time ? { desiredTime: f.time } : {}), ...(receive === 'delivery' && zoneId ? { zoneId } : {}), ...(promoId ? { promoId } : {}), gifts,
       items: items.filter((i) => !i.extra).map((i) => ({ productId: i.productId, label: i.label, qty: i.qty, ...(i.choices?.length ? { choices: i.choices } : {}) })),
-      extras: items.filter((i) => i.extra).map((i) => ({ id: i.productId, qty: i.qty })) }) });
+      extras: items.filter((i) => i.extra).map((i) => ({ id: i.productId, qty: i.qty })) }) }); }
+    catch { clearTimeout(timer); setBusy(false); setMsg('Сервер не ответил. Проверьте интернет и нажмите «Подтвердить заказ» ещё раз — дубль не создастся'); return; }
+    clearTimeout(timer);
     const j = await r.json().catch(() => ({})); setBusy(false);
     if (!r.ok) { setMsg(j.error ?? 'Ошибка'); if (wid.current) { (window as any).turnstile.reset(wid.current); setToken(''); } return; }
     try { localStorage.setItem('isushiclub_customer', JSON.stringify({ name: f.name.trim(), phone: f.phone })); } catch { /* заказ не зависит от доступности localStorage */ }

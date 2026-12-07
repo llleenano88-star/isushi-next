@@ -1,4 +1,4 @@
-import { NextResponse } from 'next/server';
+import { NextResponse, after } from 'next/server';
 import { z } from 'zod';
 import { supabaseAdmin } from '@/lib/supabase/admin';
 import { createDelivery, confirmDelivery, printDeliveryBill, iikoItemCommentStored } from '@/lib/iiko';
@@ -9,6 +9,8 @@ import { cleanOptions } from '@/lib/options';
 import { findPromo, type FoundPromo } from '@/lib/promo';
 import { applyPromotions, checkGifts, hhmm, nowInTz, type EngineLine } from '@/lib/promotions';
 import { openState } from '@/lib/hours';
+
+export const maxDuration = 60; // на случай медленного iiko, чтобы функцию не обрывало раньше времени
 
 const Body = z.object({
   idempotencyKey: z.string().uuid(),
@@ -261,13 +263,20 @@ export async function POST(req: Request) {
       if (!iikoId) await saveErr('iiko не вернул номер заказа');
       else {
         await db.from('orders').update({ iiko_order_id: iikoId }).eq('id', order.id);
-        const c = await confirmDelivery(iikoId); // сразу подтверждаем, чтобы заказ шёл на кухню без оператора
-        if (c !== true) await saveErr(c);
-        else if (b.desiredTime) { const pr = await printDeliveryBill(iikoId); if (pr !== true) await saveErr(pr); } // заказ ко времени: чек печатаем сразу, без ожидания оператора
-        if (b.desiredTime) { // проверяем, принял ли iiko комментарий к блюду (время готовности), и показываем результат в админке
-          const stored = await iikoItemCommentStored(iikoId);
-          if (stored !== null) await db.from('orders').update({ promo_info: { discounts: eng.discounts, gifts: giftLines.map((g) => `${g.name} (${g.variant_label})`), iikoItemComment: stored } }).eq('id', order.id);
-        }
+        // Подтверждение, печать чека и проверка комментария занимают до ~10 секунд (iiko создаёт заказ не мгновенно).
+        // Делаем это ПОСЛЕ ответа клиенту: покупатель сразу видит «Заказ принят», а не ждёт iiko.
+        const wantsTime = !!b.desiredTime; const orderId = order.id; const discounts = eng.discounts; const giftsInfo = giftLines.map((g) => `${g.name} (${g.variant_label})`);
+        after(async () => {
+          try {
+            const c = await confirmDelivery(iikoId); // сразу подтверждаем, чтобы заказ шёл на кухню без оператора
+            if (c !== true) await saveErr(c);
+            else if (wantsTime) { const pr = await printDeliveryBill(iikoId); if (pr !== true) await saveErr(pr); } // заказ ко времени: чек печатаем сразу
+            if (wantsTime) { // проверяем, принял ли iiko комментарий к блюду (время готовности)
+              const stored = await iikoItemCommentStored(iikoId);
+              if (stored !== null) await db.from('orders').update({ promo_info: { discounts, gifts: giftsInfo, iikoItemComment: stored } }).eq('id', orderId);
+            }
+          } catch (e: any) { console.error('iiko post-create failed', e); await saveErr(String(e?.message ?? e)).catch(() => {}); }
+        });
       }
     } catch (e: any) { console.error('iiko createDelivery failed', e); await saveErr(String(e?.message ?? e)); } // заказ сохранён, виден в админке
   }

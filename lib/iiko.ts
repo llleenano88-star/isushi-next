@@ -19,6 +19,7 @@ async function token() {
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify({ appId, clientSecret, apiKey }),
     cache: 'no-store',
+    signal: AbortSignal.timeout(8000), // без таймаута зависший iiko вешал весь заказ
   });
   if (!r.ok) throw new Error(`iiko auth ${r.status}: ${(await r.text()).slice(0, 300)}`);
   const data = await r.json();
@@ -26,8 +27,8 @@ async function token() {
   cache = { token: data.token, exp: Date.now() + 50 * 60_000 };
   return cache.token;
 }
-export async function iiko<T = any>(path: string, body: unknown): Promise<T> {
-  const r = await fetch(`${BASE}${path}`, { method: 'POST', cache: 'no-store', headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${await token()}` }, body: JSON.stringify(body) });
+export async function iiko<T = any>(path: string, body: unknown, timeoutMs = 10_000): Promise<T> {
+  const r = await fetch(`${BASE}${path}`, { method: 'POST', cache: 'no-store', signal: AbortSignal.timeout(timeoutMs), headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${await token()}` }, body: JSON.stringify(body) });
   if (!r.ok) throw new Error(`iiko ${path} ${r.status}: ${(await r.text()).slice(0, 300)}`);
   return r.json();
 }

@@ -6,8 +6,8 @@ import { getSettings } from '@/lib/settings';
 
 export const revalidate = 60;
 export const metadata: Metadata = {
-  title: 'Меню — iSushiClub: роллы, суши, пицца с доставкой',
-  description: 'Смотреть меню iSushiClub: роллы, суши, пицца, вок, бургеры, горячее и напитки. Доставка и самовывоз, оформление заказа онлайн.',
+  title: 'Меню — iSushiClub: суши, роллы и пицца с доставкой в Самаре',
+  description: 'Меню iSushiClub в Самаре: сеты, роллы, суши, пицца, вок, горячее и напитки. Доставка по городу и самовывоз на Пугачёвском тракте, 80. Заказ онлайн.',
   alternates: { canonical: '/menu' },
 };
 
@@ -16,7 +16,7 @@ export default async function MenuPage() {
   const { categoryImages, categoryImagesMobile, categoryIcons, cart } = await getSettings();
   return (
     <div className="py-2 md:py-4">
-      <h1 className="sr-only">Меню iSushiClub</h1>
+      <h1 className="sr-only">Меню iSushiClub — суши, роллы и пицца с доставкой в Самаре</h1>
       <div id="menu" className="scroll-mt-24" />
       <Suspense fallback={<MenuSkeleton />}><MenuSection categoryImages={categoryImages} categoryImagesMobile={categoryImagesMobile} categoryIcons={categoryIcons} /></Suspense>
       <CartSection settings={cart} />

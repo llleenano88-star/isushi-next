@@ -23,7 +23,7 @@ export default function Banners({ banners, intervalMs = 1500 }: { banners: B[]; 
             {/* на телефоне своя картинка (если загружена), на компьютере основная */}
             <picture>
               <source media="(min-width: 768px)" srcSet={b.image} />
-              <img src={b.mobile || b.image} alt="" draggable={false} className="h-full w-full object-cover" />
+              <img src={b.mobile || b.image} alt={`Акции и новинки iSushiClub, баннер ${k + 1}`} draggable={false} className="h-full w-full object-cover" />
             </picture>
           </a>
         ))}

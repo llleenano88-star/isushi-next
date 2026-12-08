@@ -15,12 +15,14 @@ import { SITE_URL } from '@/lib/site';
 
 const font = Montserrat({ subsets: ['latin', 'cyrillic'], weight: ['400', '500', '600', '700', '800', '900'], variable: '--font-montserrat' });
 
-const DESC = 'Заказывайте роллы, суши, пиццу и горячие блюда с доставкой и самовывозом в Самаре. Смотрите меню и акции, оформляйте заказ онлайн.';
+const TITLE = 'iSushiClub — доставка суши, роллов и пиццы в Самаре';
+const DESC = 'Доставка суши, роллов и пиццы в Самаре и самовывоз на Пугачёвском тракте, 80. Сеты, запечённые и горячие роллы, пицца, вок. Смотрите меню и акции, заказывайте онлайн или по телефону +7 (846) 202-10-20.';
 export const metadata: Metadata = {
   metadataBase: new URL(SITE_URL),
-  title: 'iSushiClub — доставка роллов, суши и пиццы',
+  title: TITLE,
   description: DESC,
-  openGraph: { title: 'iSushiClub — доставка роллов, суши и пиццы', description: DESC, url: SITE_URL, siteName: 'iSushiClub', locale: 'ru_RU', type: 'website' },
+  openGraph: { title: TITLE, description: DESC, url: SITE_URL, siteName: 'iSushiClub', locale: 'ru_RU', type: 'website', images: [{ url: '/icons/512.png', width: 512, height: 512, alt: 'iSushiClub' }] },
+  twitter: { card: 'summary', title: TITLE, description: DESC },
   manifest: '/manifest.json', appleWebApp: { capable: true, title: 'iSushi' },
 };
 export const viewport: Viewport = { themeColor: '#d81b7a', viewportFit: 'cover' };

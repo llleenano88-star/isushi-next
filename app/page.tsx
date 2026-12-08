@@ -7,20 +7,32 @@ import PromoStrip from '@/components/PromoStrip';
 import QuestionsBlock from '@/components/QuestionsBlock';
 import { getSettings } from '@/lib/settings';
 import { SITE_URL } from '@/lib/site';
+import type { Metadata } from 'next';
 export const revalidate = 60;
+// Свой адрес главной страницы (канонический), чтобы поисковик не дублировал её с /?utm=... и т.п.
+export const metadata: Metadata = { alternates: { canonical: '/' } };
 
 export default async function Home() {
   const { banners, categoryImages, categoryImagesMobile, categoryIcons, bannerIntervalMs, about, mapEmbed, cart, questions } = await getSettings();
+  // Ссылки на соцсети и карты из контактов в админке (для связи сайта с карточками в Яндексе и 2ГИС)
+  const sameAs = (questions?.links ?? []).map((l: { href: string }) => l.href).filter((h: string) => /^https?:\/\//.test(h));
+  const from = cart.workFrom; const to = cart.workTo;
+  const hours = from && to ? [{ '@type': 'OpeningHoursSpecification', dayOfWeek: ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday'], opens: from, closes: to }] : undefined;
   // Разметка для поисковиков: ресторан, ссылка на меню и на заказ
   const ld = {
-    '@context': 'https://schema.org', '@type': 'Restaurant', name: 'iSushiClub', url: SITE_URL, image: `${SITE_URL}/icons/512.png`,
-    telephone: `+7${cart.phone.replace(/\D/g, '').slice(1)}`, servesCuisine: ['Суши', 'Роллы', 'Пицца'], hasMenu: `${SITE_URL}/menu`,
-    address: { '@type': 'PostalAddress', addressLocality: 'Самара', addressCountry: 'RU' },
-    potentialAction: { '@type': 'OrderAction', target: { '@type': 'EntryPoint', urlTemplate: `${SITE_URL}/menu` } },
+    '@context': 'https://schema.org', '@type': 'Restaurant', name: 'iSushiClub', alternateName: ['iSushi Club', 'Айсуши клуб', 'ISushiClub'],
+    description: 'Доставка и самовывоз суши, роллов, пиццы и горячих блюд в Самаре', url: SITE_URL, image: `${SITE_URL}/icons/512.png`,
+    telephone: `+7${cart.phone.replace(/\D/g, '').slice(1)}`, servesCuisine: ['Суши', 'Роллы', 'Пицца', 'Японская кухня'], hasMenu: `${SITE_URL}/menu`, priceRange: '₽₽',
+    address: { '@type': 'PostalAddress', streetAddress: 'Пугачёвский тракт, 80', addressLocality: 'Самара', postalCode: '443065', addressCountry: 'RU' },
+    areaServed: { '@type': 'City', name: 'Самара' },
+    ...(hours ? { openingHoursSpecification: hours } : {}),
+    ...(sameAs.length ? { sameAs } : {}),
+    potentialAction: { '@type': 'OrderAction', target: { '@type': 'EntryPoint', urlTemplate: `${SITE_URL}/menu` }, deliveryMethod: ['http://purl.org/goodrelations/v1#DeliveryModeOwnFleet', 'http://purl.org/goodrelations/v1#DeliveryModePickUp'] },
   };
   return (
     <div className="py-2 md:py-4">
       <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(ld).replace(/</g, '\\u003c') }} />
+      <h1 className="sr-only">Доставка суши, роллов и пиццы в Самаре — iSushiClub</h1>
       <Banners banners={banners} intervalMs={bannerIntervalMs} />
       <PromoStrip promos={cart.promos} />
       <div id="menu" className="mt-4 scroll-mt-24" />
